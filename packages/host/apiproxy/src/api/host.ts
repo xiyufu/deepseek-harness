@@ -15,6 +15,21 @@ export interface DirectoryEntry {
   hidden: boolean
 }
 
+/** One workspace file returned by {@link HostApi.searchFiles}. */
+export interface FileSearchMatch {
+  /** Absolute host path inserted into the prompt. */
+  path: string
+  /** Workspace-relative slash path shown in the candidate row. */
+  relativePath: string
+}
+
+/** host.searchFiles response value: fuzzy workspace-file matches, bounded and sorted by relevance. */
+export interface FileSearchResult {
+  matches: FileSearchMatch[]
+  /** True when the backend stopped before inspecting every workspace entry. */
+  truncated: boolean
+}
+
 /** host.listDirectory response value: one directory level plus its ancestry. */
 export interface DirectoryListing {
   /** Absolute path of the listed directory. */
@@ -93,4 +108,16 @@ export interface HostApi {
     request: RpcRequest<{ path: string }>,
     signal: AbortSignal,
   ): Promise<RpcResponse<{ opened: true }>>
+
+  /**
+   * Fuzzy-search files under one workspace directory for `@path` mention.
+   * `path` must be an absolute existing directory; `query` is matched as a
+   * case-insensitive character subsequence against the workspace-relative
+   * path, with basename hits preferred. The carrier's request signal stops
+   * the walk on disconnect or timeout.
+   */
+  searchFiles(
+    request: RpcRequest<{ path: string; query: string }>,
+    signal: AbortSignal,
+  ): Promise<RpcResponse<FileSearchResult>>
 }

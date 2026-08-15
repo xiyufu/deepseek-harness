@@ -118,6 +118,12 @@ export class FakeApiClient implements IApiClient {
   onOpenPath: (payload: unknown) => Promise<RpcResponse<{ opened: true }>> =
     () => Promise.resolve(ok({ opened: true as const }))
 
+  onSearchFiles: (payload: unknown) => Promise<RpcResponse<{
+    matches: { path: string; relativePath: string }[]
+    truncated: boolean
+  }>> =
+    () => Promise.resolve(ok({ matches: [], truncated: false }))
+
   onListDirectory: (payload: unknown) => Promise<RpcResponse<{
     path: string
     home: string
@@ -180,6 +186,7 @@ export class FakeApiClient implements IApiClient {
     listDirectory: (payload: unknown) => this.record('host.listDirectory', payload, this.onListDirectory(payload)),
     createDirectory: (payload: unknown) => this.record('host.createDirectory', payload, this.onCreateDirectory(payload)),
     openPath: (payload: unknown) => this.record('host.openPath', payload, this.onOpenPath(payload)),
+    searchFiles: (payload: unknown) => this.record('host.searchFiles', payload, this.onSearchFiles(payload)),
   }
 
   // The archive-set field defaults at the binding below so list stubs keep

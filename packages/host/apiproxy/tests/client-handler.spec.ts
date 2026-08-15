@@ -78,6 +78,7 @@ function scriptedApi(overrides: {
       listDirectory: r => ok(r, { path: '/t', home: '/t', crumbs: [], entries: [], truncated: false }),
       createDirectory: r => ok(r, { path: '/t/new' }),
       openPath: r => ok(r, { opened: true as const }),
+      searchFiles: r => ok(r, { matches: [], truncated: false }),
       ...overrides.host,
     },
     workspace: {
@@ -164,6 +165,32 @@ describe('unary round trip', () => {
     expect(seen?.rpcId).toBeTruthy()
     expect(response.rpcId).toBe(seen?.rpcId)
     expect(response.result).toEqual({ ok: true, value: { items: [{ sessionId: 's1', updatedAt: 7, running: false, blank: false }] } })
+  })
+
+  it('routes host.searchFiles with its signal through the wire', async () => {
+    let seen: { request: RpcRequest<{ path: string; query: string }>; signal: AbortSignal } | undefined
+    const api = scriptedApi({
+      host: {
+        searchFiles: (request, signal) => {
+          seen = { request, signal }
+          return ok(request, {
+            matches: [{ path: '/w/src/read.ts', relativePath: 'src/read.ts' }],
+            truncated: false,
+          })
+        },
+      },
+    })
+    const signal = new AbortController().signal
+    const response = await client(api).host.searchFiles({ path: '/w', query: 'read' }, signal)
+    expect(seen?.request.payload).toEqual({ path: '/w', query: 'read' })
+    expect(seen?.signal?.aborted).toBe(false)
+    expect(response.result).toEqual({
+      ok: true,
+      value: {
+        matches: [{ path: '/w/src/read.ts', relativePath: 'src/read.ts' }],
+        truncated: false,
+      },
+    })
   })
 
   it('round-trips a trimmed session search query and its bounded result metadata', async () => {

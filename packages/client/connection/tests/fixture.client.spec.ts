@@ -527,6 +527,11 @@ describe('createFixtureApi', () => {
     expect(empty.result).toMatchObject({ ok: true, value: { attachedSessions: 0 } })
   })
 
+  it('host.searchFiles answers the empty fixture workspace through the client dispatch', async () => {
+    const response = await new FixtureApiClient().host.searchFiles({ path: '/tmp/fixture', query: 'read' })
+    expect(response.result).toEqual({ ok: true, value: { matches: [], truncated: false } })
+  })
+
   it('createDirectory under the root mints /name whose listing and crumbs share the identity', async () => {
     const api = createFixtureApi()
     const created = await api.host.createDirectory(req({ path: '/', name: 'srv' }))

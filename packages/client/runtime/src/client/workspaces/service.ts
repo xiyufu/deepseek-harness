@@ -2,7 +2,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type {
-  DirectoryListing, IApiClient, RpcError,
+  DirectoryListing, FileSearchResult, IApiClient, RpcError,
   SessionId, WorkspaceId, WorkspaceView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SnapshotStore } from '../contract/store.ts'
@@ -44,6 +44,14 @@ export class DirectoryBrowseError extends Error {
   constructor(readonly rpcError: RpcError) {
     super(`directory browse failed: ${rpcError.code}: ${rpcError.message}`)
     this.name = 'DirectoryBrowseError'
+  }
+}
+
+/** Structured workspace-file search failure. */
+export class WorkspaceFileSearchError extends Error {
+  constructor(readonly rpcError: RpcError) {
+    super(`workspace file search failed: ${rpcError.code}: ${rpcError.message}`)
+    this.name = 'WorkspaceFileSearchError'
   }
 }
 
@@ -236,6 +244,19 @@ export class WorkspaceRuntime implements IWorkspaces {
     const response = await this.api.host.createDirectory({ path, name })
     if (!response.result.ok) throw new DirectoryBrowseError(response.result.error)
     return response.result.value.path
+  }
+
+  /**
+   * Fuzzy-search files under a workspace directory for `@path` mentions.
+   * @param path - absolute workspace directory.
+   * @param query - fuzzy file-name query.
+   * @param signal - aborts the wire request and the Host's workspace walk.
+   * @returns bounded matches sorted by relevance.
+   */
+  async searchFiles(path: string, query: string, signal?: AbortSignal): Promise<FileSearchResult> {
+    const response = await this.api.host.searchFiles({ path, query }, signal)
+    if (!response.result.ok) throw new WorkspaceFileSearchError(response.result.error)
+    return response.result.value
   }
 
   /**

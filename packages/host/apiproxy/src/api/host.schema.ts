@@ -3,7 +3,7 @@
  */
 
 import { z } from 'zod'
-import type { DirectoryEntry } from './host.ts'
+import type { DirectoryEntry, FileSearchMatch } from './host.ts'
 import type { RequestPayload, ResponseValue } from './rpc-map.ts'
 import type { Wire } from './rpc.schema.ts'
 
@@ -63,6 +63,24 @@ export const hostCreateDirectoryRequestSchema = z.object({
 export const hostCreateDirectoryValueSchema = z.object({
   path: z.string(),
 }) satisfies z.ZodType<Wire<ResponseValue<'host.createDirectory'>>>
+/** One workspace-file search match. */
+export const fileSearchMatchSchema = z.object({
+  path: z.string(),
+  relativePath: z.string(),
+}) satisfies z.ZodType<Wire<FileSearchMatch>>
+
+/** host.searchFiles request payload; query may be empty (the client suppresses that call). */
+export const hostSearchFilesRequestSchema = z.object({
+  path: z.string().min(1),
+  query: z.string(),
+}) satisfies z.ZodType<Wire<RequestPayload<'host.searchFiles'>>>
+
+/** host.searchFiles response value. */
+export const hostSearchFilesValueSchema = z.object({
+  matches: z.array(fileSearchMatchSchema),
+  truncated: z.boolean(),
+}) satisfies z.ZodType<Wire<ResponseValue<'host.searchFiles'>>>
+
 /** host.openPath request payload. */
 export const hostOpenPathRequestSchema = z.object({
   path: z.string().min(1),

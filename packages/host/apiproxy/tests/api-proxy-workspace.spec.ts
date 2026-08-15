@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -117,6 +117,42 @@ function stageDir(root: string, name: string): string {
   mkdirSync(path)
   return path
 }
+
+describe('host.searchFiles', () => {
+  it('fuzzy-searches files under the requested workspace root', async () => {
+    const { api, root } = await harness()
+    mkdirSync(join(root, 'src'))
+    writeFileSync(join(root, 'src', 'agent-loop.ts'), 'fixture')
+    writeFileSync(join(root, 'README.md'), 'fixture')
+
+    const response = await api.host.searchFiles(
+      request({ path: root, query: 'agloop' }),
+      new AbortController().signal,
+    )
+    expect(response.result.ok).toBe(true)
+    expect(expectOk(response).matches).toEqual([{
+      path: join(root, 'src', 'agent-loop.ts'),
+      relativePath: 'src/agent-loop.ts',
+    }])
+  })
+
+  it('reports cancellation before the workspace walk starts', async () => {
+    const { api, root } = await harness()
+    const abort = new AbortController()
+    abort.abort()
+    const response = await api.host.searchFiles(request({ path: root, query: 'read' }), abort.signal)
+    expect(response.result).toMatchObject({ ok: false, error: { code: 'cancelled' } })
+  })
+
+  it('reports a non-absolute root as an internal caller error', async () => {
+    const { api } = await harness()
+    const response = await api.host.searchFiles(
+      request({ path: 'relative/workspace', query: 'read' }),
+      new AbortController().signal,
+    )
+    expect(response.result).toMatchObject({ ok: false, error: { code: 'internal' } })
+  })
+})
 
 describe('host.pickDirectory', () => {
   it('returns a selected path or explicit cancellation from the native capability', async () => {

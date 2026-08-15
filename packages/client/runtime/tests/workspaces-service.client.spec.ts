@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-remotes/client'
 import { SessionRuntime } from '../src/client/sessions/service.ts'
 import { WorkspaceManager } from '../src/client/workspaces/manager.ts'
-import { DirectoryBrowseError, WorkspaceCreateError, WorkspaceRuntime } from '../src/client/workspaces/service.ts'
+import { DirectoryBrowseError, WorkspaceCreateError, WorkspaceFileSearchError, WorkspaceRuntime } from '../src/client/workspaces/service.ts'
 import { FakeApiClient, deferred, err, fakeRemote, ok } from './fake-api.client.ts'
 
 const sid = (id: string): SessionId => id as SessionId
@@ -347,6 +347,21 @@ describe('WorkspaceRuntime', () => {
     expect(api.callsOf('host.createDirectory')).toEqual([{ path: '/home/u', name: 'fresh' }])
     api.onCreateDirectory = () => Promise.resolve(err({ code: 'directory-exists', message: 'taken', details: { path: '/home/u/fresh' } }))
     await expect(workspaces.createDirectory('/home/u', 'fresh')).rejects.toMatchObject({ rpcError: { code: 'directory-exists' } })
+  })
+
+  it('passes workspace-file searches through the host wire, wrapping business failures', async () => {
+    const ctx = new Context()
+    const api = new FakeApiClient()
+    const workspaces = new WorkspaceRuntime(ctx, api, new SessionRuntime(ctx, api, fakeRemote()))
+    const matches = [{ path: '/w/alpha/src/read.ts', relativePath: 'src/read.ts' }]
+    api.onSearchFiles = () => Promise.resolve(ok({ matches, truncated: false }))
+    const signal = new AbortController().signal
+    await expect(workspaces.searchFiles('/w/alpha', 'read', signal)).resolves.toEqual({ matches, truncated: false })
+    expect(api.callsOf('host.searchFiles')).toEqual([{ path: '/w/alpha', query: 'read' }])
+    api.onSearchFiles = () => Promise.resolve(err({ code: 'internal', message: 'walk failed', details: {} }))
+    const searchFailure = workspaces.searchFiles('/w/alpha', 'read')
+    await expect(searchFailure).rejects.toBeInstanceOf(WorkspaceFileSearchError)
+    await expect(searchFailure).rejects.toMatchObject({ rpcError: { code: 'internal', message: 'walk failed' } })
   })
 
   it('opens a filesystem path through the host without local state', async () => {

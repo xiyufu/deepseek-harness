@@ -1,7 +1,7 @@
 /** Test-owned workspaces face: the renderer standard-kit observable plus recorded actions. */
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
 import type {
-  DirectoryListing, IWorkspaces, SessionId, SnapshotStore, WorkspaceId, WorkspaceListState, WorkspaceView,
+  DirectoryListing, FileSearchResult, IWorkspaces, SessionId, SnapshotStore, WorkspaceId, WorkspaceListState, WorkspaceView,
 } from '@deepseek-ai/dsh-client-runtime/client'
 import { workspaceListState } from './fixtures.ts'
 import type { Stabilizer } from './fixtures.ts'
@@ -148,6 +148,21 @@ export class TestWorkspaces implements IWorkspaces {
     const stub = this.stubs.get('createDirectory')
     if (stub !== undefined) return await (stub(path, name) as Promise<string>)
     return `${path}/${name}`
+  }
+
+  /**
+   * Workspace-file search (recorded). The default is an empty result; stub to
+   * shape candidate files.
+   * @param path - absolute workspace directory.
+   * @param query - fuzzy file-name query.
+   * @param signal - forwarded cancellation signal.
+   * @returns bounded matches sorted by relevance.
+   */
+  async searchFiles(path: string, query: string, signal?: AbortSignal): Promise<FileSearchResult> {
+    this.calls.push({ method: 'searchFiles', args: [path, query, signal] })
+    const stub = this.stubs.get('searchFiles')
+    if (stub !== undefined) return await (stub(path, query, signal) as Promise<FileSearchResult>)
+    return { matches: [], truncated: false }
   }
 
   /**

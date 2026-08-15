@@ -16,9 +16,10 @@ export const inject = ['invariants']
 
 /**
  * No runtime invariant: a pure-consumer plugin registering presentational
- * components into two host-declared slots plus its locale dictionaries — its
- * inject face is stateless RPC wrappers plus a create-and-open call; it
- * emits no cordis events and owns no cross-plugin mutable state.
+ * components into two host-declared slots, its locale dictionaries, and one
+ * `@` input-trigger source — its inject face is stateless RPC wrappers plus
+ * a create-and-open call; it emits no cordis events and owns no cross-plugin
+ * mutable state.
  */
 const install: InvariantInstaller = () => {}
 

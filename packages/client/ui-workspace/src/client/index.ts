@@ -1,18 +1,21 @@
 /**
- * Workspace plugin, browser half. Two registrations: WorkspaceBrowser fills
- * the sidebar shell's `sidebar.workspaces` hole (the whole browsing region),
- * and WorkspacePicker fills the conversation hero's picker hole
+ * Workspace plugin, browser half. Two slot registrations — WorkspaceBrowser
+ * fills the sidebar shell's `sidebar.workspaces` hole (the whole browsing
+ * region), and WorkspacePicker fills the conversation hero's picker hole
  * (`conversation.hero.workspace` — both hero forms). Both read real Host
  * Workspaces through the global useWorkspaces hook, and each declares its
  * own `single` directory-flow child hole for the composed picker package's
- * client half (see the contract module doc). Export discipline:
- * packages/client/AGENTS.md.
+ * client half (see the contract module doc). The plugin also registers the
+ * `files` `@` source over `inputTriggers` (see ./file-mention.ts). Export
+ * discipline: packages/client/AGENTS.md.
  */
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type { InputTriggerServiceContract } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type { WorkspaceBrowserInjected, WorkspacePickerInjected } from './contract/slots.ts'
+import { createFileMentionSource } from './file-mention.ts'
 import { createWorkspaceViewStore } from './stores.ts'
 import { WorkspaceBrowser } from './WorkspaceBrowser.tsx'
 import { WorkspacePicker } from './WorkspacePicker.tsx'
@@ -42,7 +45,7 @@ const NS = 'workspace'
  * provides a waitable service. apply therefore depends on each slot
  * declaration through `slots.inject()` instead of assuming order.
  */
-export const inject = ['slots', 'sessions', 'workspaces', 'locale']
+export const inject = ['slots', 'sessions', 'workspaces', 'locale', 'inputTriggers']
 
 /**
  * Register the browser and picker once their slot declarations are on the
@@ -52,6 +55,13 @@ export const inject = ['slots', 'sessions', 'workspaces', 'locale']
  */
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-workspace: dictionaries')
+
+  const inputTriggers = ctx.get('inputTriggers') as InputTriggerServiceContract
+  const fileMentionSource = createFileMentionSource({
+    sessionCwd: session => ctx.sessions.list.getSnapshot().byId[session.sessionId]?.cwd,
+    search: (path, query, signal) => ctx.workspaces.searchFiles(path, query, signal),
+  })
+  ctx.effect(() => inputTriggers.registerSource(fileMentionSource), 'ui-workspace: @workspace-file source')
 
   const searchSessions: WorkspaceBrowserInjected['searchSessions'] = async (query, signal) => {
     const result = await ctx.sessions.search(query, signal)

@@ -6,7 +6,7 @@
  * the concrete class. Widening this interface is the explicit act of
  * widening what features may do to the workspaces domain.
  */
-import type { DirectoryListing, SessionId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-remotes/client'
+import type { DirectoryListing, FileSearchResult, SessionId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-remotes/client'
 import type { WorkspaceListState } from '../workspaces/service.ts'
 import type { ObservableSnapshot } from './store.ts'
 
@@ -53,6 +53,14 @@ export interface IWorkspaces {
    * @returns the created directory's absolute path.
    */
   createDirectory(path: string, name: string): Promise<string>
+  /**
+   * Fuzzy-search files under a workspace directory for `@path` mentions.
+   * @param path - absolute workspace directory.
+   * @param query - fuzzy file-name query (a blank query returns no matches).
+   * @param signal - aborts the wire request and the Host's workspace walk.
+   * @returns bounded matches sorted by relevance.
+   */
+  searchFiles(path: string, query: string, signal?: AbortSignal): Promise<FileSearchResult>
   /**
    * Open a filesystem path with the Host operating system's default application.
    * @param path - absolute or host-resolvable path.
